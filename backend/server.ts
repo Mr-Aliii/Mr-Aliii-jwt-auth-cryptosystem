@@ -3,12 +3,24 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import dotenv from "dotenv";
+dotenv.config();
+import cors from "cors";
 import express, { Request, Response, NextFunction } from "express";
 import cookieParser from "cookie-parser";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import path from "path";
 import { createServer as createViteServer } from "vite";
+
+const cookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite:
+    process.env.NODE_ENV === "production"
+      ? ("none" as const)
+      : ("lax" as const),
+  maxAge: 7 * 24 * 60 * 60 * 1000
+};
 
 interface DbUser {
   id: string;
@@ -34,9 +46,14 @@ const users: DbUser[] = [];
 const refreshTokensStore = new Set<string>();
 const serverLogs: ServerLog[] = [];
 
-// Secrets - fallback configurations
-const ACCESS_TOKEN_SECRET = process.env.ACCESS_TOKEN_SECRET || "access_sec_99182312_development_fallback_secret_key";
-const REFRESH_TOKEN_SECRET = process.env.REFRESH_TOKEN_SECRET || "refresh_sec_88471239_development_fallback_secret_key";
+const ACCESS_TOKEN_SECRET = process.env.ACCESS_TOKEN_SECRET!;
+const REFRESH_TOKEN_SECRET = process.env.REFRESH_TOKEN_SECRET!;
+
+if (!ACCESS_TOKEN_SECRET || !REFRESH_TOKEN_SECRET) {
+  throw new Error(
+    "ACCESS_TOKEN_SECRET and REFRESH_TOKEN_SECRET are required"
+  );
+}
 
 // Helper to push server logs
 const addServerLog = (
@@ -150,12 +167,27 @@ const authorizeRoles = (roles: Array<'admin' | 'moderator' | 'user'>) => {
 // Express initialization
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  // const PORT = 3000;
+  const PORT = parseInt(process.env.PORT || "3000", 10);
 
   // Setup seed database
   await seedUsers();
 
   app.use(express.json());
+  app.use(
+  cors({
+    origin: [
+  "http://localhost:5173",
+  process.env.APP_URL!
+],
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "DELETE"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization"
+    ]
+  })
+);
   app.use(cookieParser());
 
   // API logging middleware
@@ -255,12 +287,11 @@ async function startServer() {
 
       refreshTokensStore.add(refreshToken);
 
-      res.cookie("refreshToken", refreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
-      });
+      res.cookie(
+  "refreshToken",
+  refreshToken,
+  cookieOptions
+);
 
       addServerLog('signup', 'POST', '/api/auth/register', 201, `Account created for '${newUser.email}' as '${newUser.role}'`, accessToken);
 
@@ -321,13 +352,11 @@ async function startServer() {
 
     refreshTokensStore.add(refreshToken);
 
-    res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
-    });
-
+   res.cookie(
+  "refreshToken",
+  refreshToken,
+  cookieOptions
+);
     addServerLog('login', 'POST', '/api/auth/login', 200, `User '${user.email}' logged in. Access Token (${tokenExpiresIn}) generated.`, accessToken);
 
     res.status(200).json({
@@ -386,12 +415,11 @@ async function startServer() {
       );
       refreshTokensStore.add(newRefreshToken);
 
-      res.cookie("refreshToken", newRefreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 7 * 24 * 60 * 60 * 1000
-      });
+     res.cookie(
+  "refreshToken",
+  newRefreshToken,
+  cookieOptions
+);
 
       const tokenExpiresIn = devMode ? "30s" : "15m";
       const newAccessToken = jwt.sign(
@@ -416,10 +444,13 @@ async function startServer() {
     }
 
     res.clearCookie("refreshToken", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax"
-    });
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite:
+    process.env.NODE_ENV === "production"
+      ? "none"
+      : "lax"
+});
 
     addServerLog('logout', 'POST', '/api/auth/logout', 200, 'User logged out, cookie removed and refresh whitelist updated');
     res.json({ success: true, message: "Logged out successfully" });
@@ -498,17 +529,11 @@ async function startServer() {
       appType: "spa",
     });
     app.use(vite.middlewares);
-  } else {
-    const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (req: Request, res: Response) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
-  }
+  } 
 
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`JWT Server running on http://localhost:${PORT}`);
-  });
+  console.log(`JWT Server running on port ${PORT}`);
+});
 }
 
 startServer().catch(err => {

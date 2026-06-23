@@ -1,0 +1,6 @@
+{
+  "name": "JWT Authentication System",
+  "description": "Production-ready authentication flow featuring secure JWT access and refresh tokens, protected client and API routes, and role-based access control.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

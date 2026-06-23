@@ -55,6 +55,7 @@ export default function LoginForm({
     try {
       const response = await fetch('/api/auth/login', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: targetEmail,
@@ -63,7 +64,13 @@ export default function LoginForm({
         }),
       });
 
-      const data = await response.json();
+      const text = await response.text();
+      let data: any = {};
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch (e) {
+        data = {};
+      }
 
       if (!response.ok) {
         throw new Error(data.error || 'Login failed');
@@ -107,11 +114,18 @@ export default function LoginForm({
     try {
       const response = await fetch(endpoint, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payloadFields),
       });
 
-      const data = await response.json();
+      const text = await response.text();
+      let data: any = {};
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch (e) {
+        data = {};
+      }
 
       if (!response.ok) {
         throw new Error(data.error || 'Authentication process encountered an error');
@@ -197,7 +211,7 @@ export default function LoginForm({
           <div className="grid grid-cols-3 gap-2">
             <button
               onClick={() => handleQuickLogin('admin')}
-              disabled={isLoading || isLoading === true}
+              disabled={!!isLoading}
               className="bg-rose-50 hover:bg-rose-100/80 border border-rose-200 text-rose-700 rounded-lg p-2 text-xs transition flex flex-col items-center gap-1 font-semibold cursor-pointer disabled:opacity-50"
             >
               <span className="font-bold">Admin Preset</span>
